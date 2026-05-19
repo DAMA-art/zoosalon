@@ -41,7 +41,7 @@ class HomeScreenState extends State<HomeScreen> {
       ]);
       if (!mounted) return;
       setState(() {
-        _masters = List<dynamic>.from(results[0] as List);
+        _masters = (results[0] as List).map((e) => e).toList();
         _unreadCount = results[1] as int;
       });
     } catch (e) {
@@ -70,7 +70,7 @@ class HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 12),
                     const Text('Добро пожаловать в Зоосалон!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.teal), textAlign: TextAlign.center),
                     const SizedBox(height: 8),
-                    const Text('Профессиональный уход за вашими питомцами. Полный спектр услуг по грумингу собак и кошек.', style: TextStyle(fontSize: 14, color: Colors.grey), textAlign: TextAlign.center),
+                    const Text('Профессиональный уход за вашими питомцами.', style: TextStyle(fontSize: 14, color: Colors.grey), textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                       _buildStat('5+', 'лет опыта'),
@@ -88,40 +88,40 @@ class HomeScreenState extends State<HomeScreen> {
               TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MastersScreen())), child: const Text('Все')),
             ]),
             const SizedBox(height: 8),
-            if (_masters.isEmpty)
-              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-            else
-              SizedBox(
-                height: 170,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _masters.length > 4 ? 4 : _masters.length,
-                  itemBuilder: (context, index) {
-                    final m = _masters[index];
-                    return GestureDetector(
-                      onTap: () async {
-                        final detail = await _apiService.getMasterById(m['id']);
-                        if (!context.mounted) return;
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => MasterDetailScreen(master: detail)));
-                      },
-                      child: Container(
-                        width: 150, margin: const EdgeInsets.only(right: 12),
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              CircleAvatar(radius: 30, backgroundColor: Colors.teal.withValues(alpha: 0.1), child: const Icon(Icons.person, color: Colors.teal)),
-                              const SizedBox(height: 8),
-                              Text(m['full_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
-                              Text('Стаж ${m['experience_years'] ?? 0} лет', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                            ]),
+            _masters.isEmpty
+                ? const SizedBox(
+                    height: 170,
+                    child: Center(child: CircularProgressIndicator(color: Colors.teal)),
+                  )
+                : SizedBox(
+                    height: 170,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _masters.length > 4 ? 4 : _masters.length,
+                      itemBuilder: (context, index) {
+                        final m = _masters[index];
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => const MastersScreen()));
+                          },
+                          child: Container(
+                            width: 150, margin: const EdgeInsets.only(right: 12),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  CircleAvatar(radius: 30, backgroundColor: Colors.teal.withValues(alpha: 0.1), child: const Icon(Icons.person, color: Colors.teal)),
+                                  const SizedBox(height: 8),
+                                  Text(m['full_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  Text('Стаж ${m['experience_years'] ?? 0} лет', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                                ]),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
+                        );
+                      },
+                    ),
+                  ),
             const SizedBox(height: 20),
             Card(
               child: Padding(

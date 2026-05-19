@@ -292,6 +292,33 @@ const appointmentsController = {
       res.status(500).json({ error: 'Ошибка сервера' });
     }
   },
+
+    // Изменить время записи
+  updateTime: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { appointment_date } = req.body;
+
+      if (!appointment_date) {
+        return res.status(400).json({ error: 'Дата обязательна' });
+      }
+
+      const result = await db.query(
+        'UPDATE appointments SET appointment_date = $1 WHERE id = $2 RETURNING *',
+        [appointment_date, id]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Запись не найдена' });
+      }
+
+      console.log('⏰ Время записи изменено, ID:', id);
+      res.json(result.rows[0]);
+    } catch (err) {
+      console.error('Ошибка изменения времени:', err.message);
+      res.status(500).json({ error: 'Ошибка сервера' });
+    }
+  },
 };
 
 module.exports = appointmentsController;

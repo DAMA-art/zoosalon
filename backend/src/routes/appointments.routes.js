@@ -24,4 +24,7 @@ router.patch('/:id/cancel', authMiddleware, appointmentsController.cancel);
 // POST /api/appointments/:id/review - оставить отзыв
 router.post('/:id/review', authMiddleware, appointmentsController.addReview);
 
+// PATCH /api/appointments/:id/time - изменить время
+router.patch('/:id/time', authMiddleware, adminMiddleware, appointmentsController.updateTime);
+
 module.exports = router;

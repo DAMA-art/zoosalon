@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
-import appointmentsService from '../services/appointments.service';
+import { appointmentsAPI } from '../services/api';
 
 const statusLabels = {
-  pending: 'Ожидает',
-  confirmed: 'Подтверждена',
-  waiting_queue: 'Очередь',
-  in_progress: 'В работе',
-  completed: 'Выполнена',
-  cancelled: 'Отменена',
+  pending: '⏳ Ожидает',
+  confirmed: '✅ Подтверждена',
+  waiting_queue: '🔄 Очередь',
+  in_progress: '🔧 В работе',
+  completed: '✔️ Выполнена',
+  cancelled: '❌ Отменена',
 };
 
 const statusColors = {
@@ -20,27 +21,17 @@ const statusColors = {
   cancelled: '#ffebee',
 };
 
-const statusTextColors = {
-  pending: '#e65100',
-  confirmed: '#1565c0',
-  waiting_queue: '#7b1fa2',
-  in_progress: '#f57f17',
-  completed: '#2e7d32',
-  cancelled: '#c62828',
-};
-
 const AppointmentsPage = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    loadAppointments();
-  }, []);
+  useEffect(() => { loadAppointments(); }, []);
 
   const loadAppointments = async () => {
     try {
-      const data = await appointmentsService.getAll();
+      const { data } = await appointmentsAPI.getAll();
       setAppointments(data);
     } catch (err) {
       console.error('Ошибка загрузки записей:', err);
@@ -49,73 +40,49 @@ const AppointmentsPage = () => {
     }
   };
 
-  const handleStatusChange = async (id, newStatus) => {
+  const handleConfirm = async (id) => {
     try {
-      await appointmentsService.updateStatus(id, newStatus);
+      await appointmentsAPI.updateStatus(id, 'confirmed');
       loadAppointments();
     } catch (err) {
-      alert('Ошибка изменения статуса');
+      alert('Ошибка: ' + (err.response?.data?.error || err.message));
     }
   };
 
-  const filteredAppointments = filter === 'all'
-    ? appointments
-    : appointments.filter((app) => app.status === filter);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+  const handleCancel = async (id) => {
+    if (!window.confirm('Отменить запись?')) return;
+    try {
+      await appointmentsAPI.updateStatus(id, 'cancelled');
+      loadAppointments();
+    } catch (err) {
+      alert('Ошибка');
+    }
   };
 
-  const formatPrice = (price) => {
-    return Number(price || 0).toLocaleString('ru-RU') + ' ₽';
-  };
+  const filtered = filter === 'all' ? appointments : appointments.filter(a => a.status === filter);
 
-  if (loading) {
-    return (
-      <Layout>
-        <div style={{ textAlign: 'center', padding: 40, color: '#78909c' }}>
-          Загрузка записей...
-        </div>
-      </Layout>
-    );
-  }
+  if (loading) return <Layout><div style={{ textAlign: 'center', padding: 40 }}>Загрузка...</div></Layout>;
 
   return (
     <Layout>
       <div>
-        <div style={styles.header}>
-          <div>
-            <h1 style={styles.title}>Записи</h1>
-            <p style={styles.subtitle}>Управление записями клиентов</p>
-          </div>
-        </div>
-
+        <h1 style={styles.title}>📅 Записи</h1>
+        
         {/* Фильтры */}
         <div style={styles.filters}>
-          {Object.entries({ all: 'Все', ...statusLabels }).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setFilter(key)}
-              style={{
-                ...styles.filterBtn,
-                ...(filter === key ? styles.filterBtnActive : {}),
-              }}
-            >
-              {label}
+          {['all', 'pending', 'confirmed', 'in_progress', 'waiting_queue', 'completed'].map(f => (
+            <button key={f} onClick={() => setFilter(f)} style={{
+              ...styles.filterBtn,
+              backgroundColor: filter === f ? '#00897b' : '#fff',
+              color: filter === f ? '#fff' : '#333',
+            }}>
+              {f === 'all' ? 'Все' : statusLabels[f]}
             </button>
           ))}
         </div>
 
-        {/* Таблица записей */}
-        <div style={styles.tableContainer}>
+        {/* Таблица */}
+        <div style={styles.tableWrap}>
           <table style={styles.table}>
             <thead>
               <tr>
@@ -123,51 +90,35 @@ const AppointmentsPage = () => {
                 <th style={styles.th}>Клиент</th>
                 <th style={styles.th}>Питомец</th>
                 <th style={styles.th}>Мастер</th>
-                <th style={styles.th}>Дата и время</th>
-                <th style={styles.th}>Сумма</th>
+                <th style={styles.th}>Дата</th>
                 <th style={styles.th}>Статус</th>
                 <th style={styles.th}>Действия</th>
               </tr>
             </thead>
             <tbody>
-              {filteredAppointments.length === 0 ? (
-                <tr>
-                  <td colSpan={8} style={styles.empty}>
-                    Записей не найдено
-                  </td>
-                </tr>
+              {filtered.length === 0 ? (
+                <tr><td colSpan={7} style={styles.empty}>Записей нет</td></tr>
               ) : (
-                filteredAppointments.map((app) => (
+                filtered.map(app => (
                   <tr key={app.id} style={styles.tr}>
                     <td style={styles.td}>#{app.id}</td>
-                    <td style={styles.td}>{app.user_id || '—'}</td>
-                    <td style={styles.td}>{app.pet_id || '—'}</td>
-                    <td style={styles.td}>{app.master_id || '—'}</td>
-                    <td style={styles.td}>{formatDate(app.appointment_date)}</td>
-                    <td style={styles.td}>{formatPrice(app.total_amount)}</td>
+                    <td style={styles.td}>{app.client_name || app.client_email || '—'}</td>
+                    <td style={styles.td}>{app.pet_name || '—'}</td>
+                    <td style={styles.td}>{app.master_name || 'Не назначен'}</td>
+                    <td style={styles.td}>{app.appointment_date ? new Date(app.appointment_date).toLocaleString('ru-RU') : '—'}</td>
                     <td style={styles.td}>
-                      <span
-                        style={{
-                          ...styles.statusBadge,
-                          backgroundColor: statusColors[app.status] || '#eceff1',
-                          color: statusTextColors[app.status] || '#37474f',
-                        }}
-                      >
+                      <span style={{ ...styles.badge, backgroundColor: statusColors[app.status] || '#eee' }}>
                         {statusLabels[app.status] || app.status}
                       </span>
                     </td>
                     <td style={styles.td}>
-                      <select
-                        value={app.status}
-                        onChange={(e) => handleStatusChange(app.id, e.target.value)}
-                        style={styles.statusSelect}
-                      >
-                        {Object.entries(statusLabels).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
+                      <button onClick={() => navigate(`/appointments/${app.id}`)} style={styles.actionBtn}>📋</button>
+                      {app.status === 'pending' && (
+                        <>
+                          <button onClick={() => handleConfirm(app.id)} style={{ ...styles.actionBtn, color: 'green' }}>✅</button>
+                          <button onClick={() => handleCancel(app.id)} style={{ ...styles.actionBtn, color: 'red' }}>❌</button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -181,95 +132,17 @@ const AppointmentsPage = () => {
 };
 
 const styles = {
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 24,
-    flexWrap: 'wrap',
-    gap: 16,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#263238',
-    marginBottom: 5,
-  },
-  subtitle: {
-    color: '#78909c',
-    fontSize: 14,
-  },
-  filters: {
-    display: 'flex',
-    gap: 8,
-    marginBottom: 20,
-    flexWrap: 'wrap',
-  },
-  filterBtn: {
-    padding: '8px 16px',
-    border: '2px solid #e0e0e0',
-    borderRadius: 20,
-    backgroundColor: '#fff',
-    cursor: 'pointer',
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#546e7a',
-    transition: 'all 0.2s',
-  },
-  filterBtnActive: {
-    backgroundColor: '#00897b',
-    color: '#fff',
-    borderColor: '#00897b',
-  },
-  tableContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-  },
-  th: {
-    textAlign: 'left',
-    padding: '14px 16px',
-    backgroundColor: '#eceff1',
-    color: '#37474f',
-    fontSize: 13,
-    fontWeight: 'bold',
-    whiteSpace: 'nowrap',
-  },
-  tr: {
-    borderBottom: '1px solid #f5f5f5',
-  },
-  td: {
-    padding: '14px 16px',
-    fontSize: 13,
-    color: '#37474f',
-  },
-  empty: {
-    padding: '40px 16px',
-    textAlign: 'center',
-    color: '#78909c',
-  },
-  statusBadge: {
-    display: 'inline-block',
-    padding: '4px 10px',
-    borderRadius: 12,
-    fontSize: 12,
-    fontWeight: '600',
-    whiteSpace: 'nowrap',
-  },
-  statusSelect: {
-    padding: '6px 8px',
-    border: '2px solid #e0e0e0',
-    borderRadius: 6,
-    fontSize: 12,
-    outline: 'none',
-    cursor: 'pointer',
-    backgroundColor: '#fff',
-  },
+  title: { fontSize: 28, fontWeight: 'bold', color: '#263238', marginBottom: 20 },
+  filters: { display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' },
+  filterBtn: { padding: '8px 16px', border: '1px solid #ddd', borderRadius: 20, cursor: 'pointer', fontSize: 13 },
+  tableWrap: { backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
+  table: { width: '100%', borderCollapse: 'collapse' },
+  th: { textAlign: 'left', padding: '12px 16px', backgroundColor: '#f5f5f5', fontSize: 13, fontWeight: 'bold' },
+  tr: { borderBottom: '1px solid #f0f0f0' },
+  td: { padding: '12px 16px', fontSize: 13 },
+  empty: { padding: 40, textAlign: 'center', color: '#999' },
+  badge: { display: 'inline-block', padding: '4px 12px', borderRadius: 12, fontSize: 12, fontWeight: 600 },
+  actionBtn: { padding: '4px 8px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 16 },
 };
 
 export default AppointmentsPage;

@@ -9,6 +9,7 @@ const petsRoutes = require('./routes/pets.routes');
 const appointmentsRoutes = require('./routes/appointments.routes');
 const notificationsRoutes = require('./routes/notifications.routes');
 const reportsRoutes = require('./routes/reports.routes');
+const clientsRoutes = require('./routes/clients.routes');
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/pets', petsRoutes);
 app.use('/api/appointments', appointmentsRoutes);
 app.use('/api/notifications', notificationsRoutes);
 app.use('/api/reports', reportsRoutes);
+app.use('/api/clients', clientsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

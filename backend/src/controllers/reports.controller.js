@@ -231,12 +231,16 @@ const reportsController = {
         return res.status(400).json({ error: 'Все поля обязательны' });
       }
 
+      // Находим открытую смену
+      const shift = await db.query("SELECT id FROM shifts WHERE status = 'open'");
+      const shiftId = shift.rows.length > 0 ? shift.rows[0].id : null;
+
       const receiptNumber = 'CHK-' + new Date().getFullYear() + '-' + 
         String(Math.floor(Math.random() * 10000)).padStart(4, '0');
 
       const result = await db.query(
-        'INSERT INTO payments (appointment_id, amount, payment_method, receipt_number) VALUES ($1, $2, $3, $4) RETURNING *',
-        [appointment_id, amount, payment_method, receiptNumber]
+        'INSERT INTO payments (appointment_id, amount, payment_method, receipt_number, shift_id) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+        [appointment_id, amount, payment_method, receiptNumber, shiftId]
       );
 
       console.log('💰 Оплата принята:', amount, '₽');
