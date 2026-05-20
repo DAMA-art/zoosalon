@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
+import 'booking_screen.dart';
 
 class AppointmentDetailScreen extends StatefulWidget {
   final int appointmentId;
@@ -151,7 +152,12 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   children: [
                     Icon(_getStatusIcon(status), color: _getStatusColor(status), size: 32),
                     const SizedBox(width: 12),
-                    Text(_statusLabels[status] ?? status, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _getStatusColor(status))),
+                    Expanded(
+                      child: Text(
+                        _statusLabels[status] ?? status,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _getStatusColor(status)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -173,6 +179,11 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                     _buildInfoRow('📅 Дата', _formatDate(app['appointment_date'])),
                     if (app['notes'] != null && app['notes'].toString().isNotEmpty)
                       _buildInfoRow('📝 Заметка', app['notes']),
+                    // Время окончания для in_progress
+                    if (status == 'in_progress' && services is List && services.isNotEmpty) ...[
+                      const Divider(),
+                      _buildInfoRow('⏱ Расчётное время завершения', _calculateEndTime(app['appointment_date'], services)),
+                    ],
                   ],
                 ),
               ),
@@ -182,15 +193,26 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
 
             // Услуги
             if (services is List && services.isNotEmpty) ...[
-              const Text('✂️ Выполненные услуги', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text('✂️ Услуги', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               ...services.map((s) => Card(
                     child: ListTile(
-                      leading: Icon(s['is_completed'] == true ? Icons.check_circle : Icons.radio_button_unchecked,
-                          color: s['is_completed'] == true ? Colors.green : Colors.grey),
+                      leading: Icon(
+                        s['is_completed'] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: s['is_completed'] == true ? Colors.green : Colors.grey,
+                      ),
                       title: Text(s['service_name'] ?? ''),
-                      subtitle: s['comment'] != null ? Text('Комментарий: ${s['comment']}') : null,
-                      trailing: Text('${s['price'] ?? 0} ₽', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${s['price'] ?? 0} ₽', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          if (s['comment'] != null && s['comment'].toString().isNotEmpty)
+                            Text('💬 ${s['comment']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        ],
+                      ),
+                      trailing: s['is_completed'] == true
+                          ? const Chip(label: Text('Готово', style: TextStyle(fontSize: 11)), backgroundColor: Colors.green)
+                          : const Chip(label: Text('Ожидает', style: TextStyle(fontSize: 11)), backgroundColor: Colors.orange),
                     ),
                   )),
             ],
@@ -204,7 +226,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
               ...payments.map((p) => Card(
                     child: ListTile(
                       leading: const Icon(Icons.payment, color: Colors.green),
-                      title: Text('${p['amount']} ₽'),
+                      title: Text('${p['amount']} ₽', style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text('${_getPaymentMethod(p['method'])} • Чек: ${p['receipt'] ?? '—'}'),
                     ),
                   )),
@@ -240,18 +262,41 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
 
             // Кнопки действий
             if (status != 'completed' && status != 'cancelled')
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _cancelAppointment,
-                  icon: const Icon(Icons.cancel, color: Colors.red),
-                  label: const Text('Отменить запись', style: TextStyle(color: Colors.red)),
-                  style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _cancelAppointment,
+                    icon: const Icon(Icons.cancel, color: Colors.red),
+                    label: const Text('Отменить запись', style: TextStyle(color: Colors.red)),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.red)),
+                  ),
                 ),
               ),
 
-            if (status == 'completed' && review == null) ...[
-              const SizedBox(height: 8),
+            // Перезаписаться для отменённых и очереди
+            if (status == 'cancelled' || status == 'waiting_queue')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const BookingScreen()),
+                      ).then((_) => _loadDetail());
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Перезаписаться'),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                  ),
+                ),
+              ),
+
+            // Оставить отзыв
+            if (status == 'completed' && review == null)
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -260,7 +305,6 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                   label: const Text('Оставить отзыв'),
                 ),
               ),
-            ],
           ],
         ),
       ),
@@ -271,13 +315,29 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
           const SizedBox(width: 8),
-          Text(value),
+          Expanded(child: Text(value)),
         ],
       ),
     );
+  }
+
+  String _calculateEndTime(dynamic dateStr, List services) {
+    if (dateStr == null) return '—';
+    try {
+      final startDate = DateTime.parse(dateStr.toString());
+      final totalMin = services.where((s) => s['is_completed'] != true).fold<int>(0, (sum, s) {
+        final duration = s['duration_minutes'] ?? 0;
+        return sum + (duration is int ? duration : 0);
+      });
+      final endDate = startDate.add(Duration(minutes: totalMin));
+      return DateFormat('HH:mm').format(endDate);
+    } catch (e) {
+      return '—';
+    }
   }
 
   Color _getStatusColor(String status) {

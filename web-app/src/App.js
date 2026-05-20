@@ -7,6 +7,7 @@ import AppointmentDetailPage from './pages/AppointmentDetailPage';
 import ServicesPage from './pages/ServicesPage';
 import ClientsPage from './pages/ClientsPage';
 import ReportsPage from './pages/ReportsPage';
+import MastersPage from './pages/MastersPage';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('admin_token');
@@ -20,6 +21,7 @@ function App() {
         <Route path="/appointments/:id" element={isAuthenticated ? <AppointmentDetailPage /> : <Navigate to="/login" replace />} />
         <Route path="/services" element={isAuthenticated ? <ServicesPage /> : <Navigate to="/login" replace />} />
         <Route path="/clients" element={isAuthenticated ? <ClientsPage /> : <Navigate to="/login" replace />} />
+        <Route path="/masters" element={isAuthenticated ? <MastersPage /> : <Navigate to="/login" replace />} />
         <Route path="/reports" element={isAuthenticated ? <ReportsPage /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

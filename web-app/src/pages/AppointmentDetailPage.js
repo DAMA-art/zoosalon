@@ -26,7 +26,10 @@ const AppointmentDetailPage = () => {
       const { data } = await appointmentsAPI.getById(id);
       setAppointment(data);
       setNewTime(data.appointment_date ? data.appointment_date.substring(0, 16) : '');
-      setPaymentAmount(data.total_amount || 0);
+      
+      // Считаем сумму из услуг (а не из total_amount)
+      const servicesTotal = (data.services_details || []).reduce((sum, s) => sum + Number(s.price || 0), 0);
+      setPaymentAmount(servicesTotal);
     } catch (err) {
       console.error('Ошибка:', err);
     } finally {
@@ -181,7 +184,11 @@ const AppointmentDetailPage = () => {
         <div style={styles.card}>
           <h3>💰 Оплата</h3>
           {isPaid ? (
-            <p style={{ color: 'green' }}>✅ Оплачено: {payments.reduce((sum, p) => sum + Number(p.amount), 0)} ₽</p>
+            <div>
+              {payments.map((p, i) => (
+                <p key={i} style={{ color: 'green' }}>✅ Оплачено: {p.amount} ₽ ({p.method}) • Чек: {p.receipt_number || '—'}</p>
+              ))}
+            </div>
           ) : (
             <div style={styles.paymentForm}>
               <p><strong>Сумма к оплате:</strong> {appointment.total_amount || 'Не рассчитана'} ₽</p>

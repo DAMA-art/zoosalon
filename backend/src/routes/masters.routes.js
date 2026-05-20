@@ -18,4 +18,7 @@ router.put('/:id', authMiddleware, adminMiddleware, mastersController.update);
 // DELETE /api/masters/:id - удалить (админ)
 router.delete('/:id', authMiddleware, adminMiddleware, mastersController.delete);
 
+// GET /api/masters/:id/slots?date=YYYY-MM-DD
+router.get('/:id/slots', mastersController.getSlots);
+
 module.exports = router;

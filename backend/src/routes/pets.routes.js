@@ -6,6 +6,8 @@ const { authMiddleware } = require('../middleware/auth');
 // GET /api/pets/my - мои питомцы
 router.get('/my', authMiddleware, petsController.getMyPets);
 
+router.get('/', authMiddleware, petsController.getAll);
+
 // GET /api/pets/:id - питомец по ID
 router.get('/:id', authMiddleware, petsController.getById);
 

@@ -18,6 +18,26 @@ const petsController = {
     }
   },
 
+  getAll: async (req, res) => {
+    try {
+      const { owner_id } = req.query;
+      let query = 'SELECT * FROM pets';
+      const params = [];
+      
+      if (owner_id) {
+        params.push(owner_id);
+        query += ' WHERE owner_id = $1';
+      }
+      
+      query += ' ORDER BY name';
+      const result = await db.query(query, params);
+      res.json(result.rows);
+    } catch (err) {
+      console.error('Ошибка получения питомцев:', err.message);
+      res.status(500).json({ error: 'Ошибка сервера' });
+    }
+  },
+
   // Получить питомца по ID
   getById: async (req, res) => {
     try {

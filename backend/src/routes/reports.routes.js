@@ -30,4 +30,10 @@ router.post('/shift/close', authMiddleware, adminMiddleware, reportsController.c
 // POST /api/reports/payment - добавить оплату
 router.post('/payment', authMiddleware, adminMiddleware, reportsController.addPayment);
 
+// GET /api/reports/today-cash - касса за сегодня
+router.get('/today-cash', authMiddleware, adminMiddleware, reportsController.getTodayCash);
+
+// GET /api/reports/cash-history - история кассы
+router.get('/cash-history', authMiddleware, adminMiddleware, reportsController.getCashHistory);
+
 module.exports = router;

@@ -13,6 +13,7 @@ const Sidebar = () => {
     { path: '/appointments', label: 'Записи' },
     { path: '/services', label: 'Услуги' },
     { path: '/clients', label: 'Клиенты' },
+    { path: '/masters', label: 'Мастера' },
     { path: '/reports', label: 'Отчёты' },
   ];
 

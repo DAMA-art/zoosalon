@@ -250,6 +250,56 @@ const reportsController = {
       res.status(500).json({ error: 'Ошибка сервера' });
     }
   },
+
+    // Сегодняшняя касса
+  getTodayCash: async (req, res) => {
+    try {
+      const result = await db.query(`
+        SELECT 
+          p.payment_method,
+          COUNT(*) as count,
+          SUM(p.amount) as total
+        FROM payments p
+        WHERE DATE(p.payment_date) = CURRENT_DATE
+        GROUP BY p.payment_method
+        ORDER BY total DESC
+      `);
+
+      const totalResult = await db.query(
+        'SELECT COALESCE(SUM(amount), 0) as grand_total FROM payments WHERE DATE(payment_date) = CURRENT_DATE'
+      );
+
+      res.json({
+        date: new Date().toISOString().split('T')[0],
+        payments: result.rows,
+        grand_total: parseFloat(totalResult.rows[0].grand_total),
+      });
+    } catch (err) {
+      console.error('Ошибка получения кассы:', err.message);
+      res.status(500).json({ error: 'Ошибка сервера' });
+    }
+  },
+
+  // История кассы по дням
+  getCashHistory: async (req, res) => {
+    try {
+      const result = await db.query(`
+        SELECT 
+          DATE(p.payment_date) as date,
+          p.payment_method,
+          COUNT(*) as count,
+          SUM(p.amount) as total
+        FROM payments p
+        GROUP BY DATE(p.payment_date), p.payment_method
+        ORDER BY date DESC
+        LIMIT 50
+      `);
+      res.json(result.rows);
+    } catch (err) {
+      console.error('Ошибка получения истории кассы:', err.message);
+      res.status(500).json({ error: 'Ошибка сервера' });
+    }
+  },
 };
 
 module.exports = reportsController;

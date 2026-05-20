@@ -5,38 +5,24 @@ const appointmentsController = {
   getAll: async (req, res) => {
     try {
       let query = `
-        SELECT a.*, 
+        SELECT a.id, a.user_id, a.pet_id, a.master_id, a.appointment_date, a.status, a.total_amount, a.notes, a.created_at,
                u.email as client_email, u.full_name as client_name, u.phone_number as client_phone,
                p.name as pet_name, p.species as pet_species, p.breed as pet_breed,
-               m.full_name as master_name,
-               COALESCE(json_agg(
-                 json_build_object(
-                   'id', ad.id,
-                   'service_id', ad.service_id,
-                   'service_name', s.name,
-                   'price', ad.price_at_time,
-                   'is_completed', ad.is_completed,
-                   'comment', ad.admin_comment
-                 )
-               ) FILTER (WHERE ad.id IS NOT NULL), '[]') as services_details
+               m.full_name as master_name
         FROM appointments a
         LEFT JOIN users u ON a.user_id = u.id
         LEFT JOIN pets p ON a.pet_id = p.id
         LEFT JOIN masters m ON a.master_id = m.id
-        LEFT JOIN appointment_details ad ON a.id = ad.appointment_id
-        LEFT JOIN services s ON ad.service_id = s.id
       `;
       
       const params = [];
       
-      // Если клиент - показываем только его записи
       if (req.user.role === 'Client') {
         params.push(req.user.id);
         query += ` WHERE a.user_id = $${params.length}`;
       }
       
-      query += ` GROUP BY a.id, u.email, u.full_name, u.phone_number, p.name, p.species, p.breed, m.full_name
-                 ORDER BY a.appointment_date DESC`;
+      query += ` ORDER BY a.appointment_date DESC`;
 
       const result = await db.query(query, params);
       res.json(result.rows);
@@ -51,55 +37,55 @@ const appointmentsController = {
     try {
       const { id } = req.params;
 
-      const result = await db.query(`
+      // Основная информация о записи
+      const apptResult = await db.query(`
         SELECT a.*,
                u.email as client_email, u.full_name as client_name, u.phone_number as client_phone,
                p.name as pet_name, p.species as pet_species, p.breed as pet_breed, p.age as pet_age,
                p.character_desc as pet_character, p.health_info as pet_health,
-               m.full_name as master_name, m.specialization as master_specialization,
-               COALESCE(json_agg(
-                 json_build_object(
-                   'id', ad.id,
-                   'service_id', ad.service_id,
-                   'service_name', s.name,
-                   'price', ad.price_at_time,
-                   'is_completed', ad.is_completed,
-                   'completed_at', ad.completed_at,
-                   'comment', ad.admin_comment
-                 )
-               ) FILTER (WHERE ad.id IS NOT NULL), '[]') as services_details,
-               COALESCE(json_agg(
-                 json_build_object(
-                   'id', pay.id,
-                   'amount', pay.amount,
-                   'method', pay.payment_method,
-                   'date', pay.payment_date,
-                   'receipt', pay.receipt_number
-                 )
-               ) FILTER (WHERE pay.id IS NOT NULL), '[]') as payments,
-               CASE WHEN rv.id IS NOT NULL THEN
-                 json_build_object('rating', rv.rating, 'comment', rv.comment_text)
-               ELSE NULL END as review
+               m.full_name as master_name, m.specialization as master_specialization
         FROM appointments a
         LEFT JOIN users u ON a.user_id = u.id
         LEFT JOIN pets p ON a.pet_id = p.id
         LEFT JOIN masters m ON a.master_id = m.id
-        LEFT JOIN appointment_details ad ON a.id = ad.appointment_id
-        LEFT JOIN services s ON ad.service_id = s.id
-        LEFT JOIN payments pay ON a.id = pay.appointment_id
-        LEFT JOIN reviews rv ON a.id = rv.appointment_id
         WHERE a.id = $1
-        GROUP BY a.id, u.email, u.full_name, u.phone_number, 
-                 p.name, p.species, p.breed, p.age, p.character_desc, p.health_info,
-                 m.full_name, m.specialization, rv.id, rv.rating, rv.comment_text
       `, [id]);
 
-      if (result.rows.length === 0) {
+      if (apptResult.rows.length === 0) {
         return res.status(404).json({ error: 'Запись не найдена' });
       }
 
-      // Проверяем доступ (клиент видит только свои записи)
-      const appointment = result.rows[0];
+      const appointment = apptResult.rows[0];
+
+      // Отдельно получаем услуги (без JOIN с payments)
+      const detailsResult = await db.query(`
+        SELECT ad.*, s.name as service_name, s.duration_minutes
+        FROM appointment_details ad
+        JOIN services s ON ad.service_id = s.id
+        WHERE ad.appointment_id = $1
+        ORDER BY ad.id
+      `, [id]);
+
+      // Отдельно получаем платежи
+      const paymentsResult = await db.query(`
+        SELECT id, amount, payment_method, payment_date, receipt_number
+        FROM payments
+        WHERE appointment_id = $1
+        ORDER BY id
+      `, [id]);
+
+      // Отдельно получаем отзыв
+      const reviewResult = await db.query(`
+        SELECT rating, comment_text
+        FROM reviews
+        WHERE appointment_id = $1
+      `, [id]);
+
+      appointment.services_details = detailsResult.rows;
+      appointment.payments = paymentsResult.rows;
+      appointment.review = reviewResult.rows.length > 0 ? reviewResult.rows[0] : null;
+
+      // Проверяем доступ
       if (req.user.role === 'Client' && appointment.user_id !== req.user.id) {
         return res.status(403).json({ error: 'Доступ запрещён' });
       }

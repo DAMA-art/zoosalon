@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import 'my_pets_screen.dart';
-import 'booking_screen.dart';
+import 'notifications_screen.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -42,7 +43,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-
     if (confirm == true) {
       await _apiService.logout();
       if (!mounted) return;
@@ -81,8 +81,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
           const SizedBox(height: 10),
 
-          _buildMenuCard(Icons.calendar_month, 'Запись на услугу', 'Выбрать услугу, мастера и время', () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const BookingScreen()));
+          _buildMenuCard(Icons.notifications_outlined, 'Уведомления', 'Уведомления о статусе записей', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+          }),
+          const SizedBox(height: 10),
+
+          _buildMenuCard(Icons.settings, 'Настройки', 'Тема, аватар, данные профиля', () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            _loadProfile();
           }),
           const SizedBox(height: 10),
 
