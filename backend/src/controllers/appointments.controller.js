@@ -59,7 +59,8 @@ const appointmentsController = {
 
       // Отдельно получаем услуги (без JOIN с payments)
       const detailsResult = await db.query(`
-        SELECT ad.*, s.name as service_name, s.duration_minutes
+        SELECT ad.id, ad.service_id, ad.is_completed, ad.completed_at, ad.admin_comment, 
+                ad.price_at_time, s.name as service_name, s.price
         FROM appointment_details ad
         JOIN services s ON ad.service_id = s.id
         WHERE ad.appointment_id = $1
@@ -128,12 +129,11 @@ const appointmentsController = {
       if (service_ids && service_ids.length > 0) {
         for (const serviceId of service_ids) {
           const serviceResult = await db.query('SELECT price FROM services WHERE id = $1', [serviceId]);
-          if (serviceResult.rows.length > 0) {
-            await db.query(
-              'INSERT INTO appointment_details (appointment_id, service_id, price_at_time) VALUES ($1, $2, $3)',
-              [appointment.id, serviceId, serviceResult.rows[0].price]
-            );
-          }
+          const price = serviceResult.rows[0]?.price || 0;
+          await db.query(
+            'INSERT INTO appointment_details (appointment_id, service_id, price_at_time) VALUES ($1, $2, $3)',
+            [appointment.id, serviceId, price]
+          );
         }
       }
 

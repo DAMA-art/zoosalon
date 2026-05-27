@@ -205,7 +205,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${s['price'] ?? 0} ₽', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text('${s['price_at_time'] ?? s['price'] ?? 0} ₽', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
                           if (s['comment'] != null && s['comment'].toString().isNotEmpty)
                             Text('💬 ${s['comment']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                         ],
@@ -227,7 +227,7 @@ class _AppointmentDetailScreenState extends State<AppointmentDetailScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.payment, color: Colors.green),
                       title: Text('${p['amount']} ₽', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('${_getPaymentMethod(p['method'])} • Чек: ${p['receipt'] ?? '—'}'),
+                      subtitle: Text('${_getPaymentMethod(p['payment_method'])} • Чек: ${p['receipt_number'] ?? '—'}'),
                     ),
                   )),
             ],

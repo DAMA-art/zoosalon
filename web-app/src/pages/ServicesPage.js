@@ -50,12 +50,17 @@ const ServicesPage = () => {
       duration_minutes: service.duration_minutes,
       description: service.description || '',
       category: service.category || 'basic',
+      is_active: true,
     });
     setShowModal(true);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const data = {
+      ...formData,
+      is_active: true,
+    };
     try {
       if (editingService) {
         await servicesService.update(editingService.id, formData);

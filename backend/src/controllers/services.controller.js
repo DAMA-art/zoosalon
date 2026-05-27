@@ -76,7 +76,7 @@ const servicesController = {
 
       const result = await db.query(
         'UPDATE services SET name = $1, price = $2, duration_minutes = $3, description = $4, full_description = $5, category = $6, for_species = $7, sort_order = $8, is_active = $9 WHERE id = $10 RETURNING *',
-        [name, price, duration_minutes, description, full_description, category, for_species, sort_order, is_active, id]
+        [name, price, duration_minutes, description || '', full_description || '', category || 'basic', for_species || 'all', sort_order || 0, is_active !== false, id]
       );
 
       if (result.rows.length === 0) {
@@ -87,7 +87,7 @@ const servicesController = {
       res.json(result.rows[0]);
     } catch (err) {
       console.error('Ошибка обновления услуги:', err.message);
-      res.status(500).json({ error: 'Ошибка сервера' });
+      res.status(500).json({ error: err.message });
     }
   },
 

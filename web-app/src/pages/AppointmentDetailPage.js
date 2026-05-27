@@ -165,8 +165,8 @@ const AppointmentDetailPage = () => {
               <tbody>
                 {services.map(s => (
                   <tr key={s.id} style={{ backgroundColor: s.is_completed ? '#e8f5e9' : 'transparent' }}>
-                    <td style={styles.td}>{s.service_name}</td>
-                    <td style={styles.td}>{s.price} ₽</td>
+                    <td>{s.service_name}</td>
+                    <td>{s.price_at_time || s.price} ₽</td>
                     <td style={styles.td}>{s.is_completed ? '✅ Выполнена' : '⏳ Ожидает'}</td>
                     <td style={styles.td}>
                       <button onClick={() => handleToggleService(s.id, s.is_completed)} style={styles.smallBtn}>
